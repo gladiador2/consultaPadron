@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Consulta de Padrón Electoral</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary-color: #b91c1c;       /* Rojo institucional */
+            --secondary-color: #ef4444;     /* Rojo de acento */
+            --background-color: #f8fafc;    /* Gris muy claro de fondo */
+            --card-background: #ffffff;     /* Blanco para tarjetas */
+            --text-main: #1e293b;           /* Gris oscuro para textos */
+            --text-muted: #64748b;          /* Gris claro para etiquetas */
+            --success-color: #10b981;       /* Verde para estados */
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--background-color);
+            color: var(--text-main);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 24px;
+            padding-top: 10px;
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            color: var(--primary-color);
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        header p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .main-container {
+            max-width: 480px;
+            width: 100%;
+            margin: 0 auto;
+            flex: 1;
+        }
+
+        .flyer-box {
+            background: var(--card-background);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+        }
+
+        .flyer-image {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        /* Buscador */
+        .search-box {
+            background: var(--card-background);
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            margin-bottom: 20px;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .search-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+            -webkit-appearance: none;
+        }
+
+        .search-input:focus {
+            border-color: var(--secondary-color);
+        }
+
+        .search-input:disabled {
+            background-color: #f1f5f9;
+            cursor: not-allowed;
+        }
+
+        .btn-search {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 0 20px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .btn-search:active {
+            background-color: #991b1b;
+        }
+
+        .btn-search:disabled {
+            background-color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        /* Tarjeta de Resultados (Estilo Móvil) */
+        .result-card {
+            background: var(--card-background);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+            margin-top: 10px;
+            border-top: 5px solid var(--primary-color);
+            display: none;
+        }
+
+        .reload-wrap {
+            display: none;
+            margin-top: 12px;
+            margin-bottom: 4px;
+        }
+
+        .btn-reload {
+            width: 100%;
+            border: none;
+            border-radius: 10px;
+            padding: 12px 14px;
+            background-color: var(--primary-color);
+            color: #ffffff;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-reload:active {
+            background-color: #991b1b;
+        }
+
+        .result-card h2 {
+            font-size: 1.25rem;
+            margin-bottom: 16px;
+            color: var(--primary-color);
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .info-row {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 12px;
+        }
+
+        .info-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .info-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 2px;
+        }
+
+        .info-value {
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        /* Grid específico para Mesa y Orden uno al lado del otro */
+        .info-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            background: #f1f5f9;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 12px;
+        }
+
+        .status-message {
+            text-align: center;
+            padding: 20px;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: auto;
+            padding: 20px 0 10px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        
+        <header>
+            <h1><i class="fa-solid fa-id-card"></i> Consulta de Padrón</h1>
+            <p>Busca de forma rápida y segura desde tu celular</p>
+        </header>
+
+        <div class="flyer-box" id="flyer-box">
+            <img src="flayer.jpeg" alt="Flayer informativo" class="flyer-image" />
+        </div>
+
+        <div class="search-box">
+            <div class="input-group">
+                <input 
+                    type="search" 
+                    id="input-cedula" 
+                    class="search-input" 
+                    placeholder="Cédula, nombre o apellido" 
+                    inputmode="search" 
+                    disabled 
+                />
+                <button id="btn-buscar" class="btn-search" disabled>
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </button>
+            </div>
+        </div>
+
+        <div id="status-message" class="status-message">
+            Preparando padrón desde Excel precargado...
+        </div>
+
+        <div class="result-card" id="result-card">
+            <h2 id="res-nombre-completo">Juan Pérez</h2>
+            
+            <div class="info-row">
+                <span class="info-label">Número de Cédula</span>
+                <span class="info-value" id="res-cedula">-</span>
+            </div>
+            
+            <div class="info-row">
+                <span class="info-label">Lugar de Votación</span>
+                <span class="info-value" id="res-lugar" style="color: var(--secondary-color);">-</span>
+            </div>
+
+            <div class="info-grid-2">
+                <div class="info-row">
+                    <span class="info-label">Mesa No.</span>
+                    <span class="info-value" id="res-mesa" style="font-size: 1.3rem; color: var(--primary-color);">-</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Orden No.</span>
+                    <span class="info-value" id="res-orden" style="font-size: 1.3rem; color: var(--primary-color);">-</span>
+                </div>
+            </div>
+            
+            <div class="info-row" style="margin-top: 12px;">
+                <span class="info-label">Dirección</span>
+                <span class="info-value" id="res-direccion" style="font-weight: normal; font-size: 0.95rem;">-</span>
+            </div>
+        </div>
+
+        <div class="reload-wrap" id="reload-wrap">
+            <button type="button" id="btn-recargar" class="btn-reload">
+                <i class="fa-solid fa-rotate-right"></i> Nueva consulta
+            </button>
+        </div>
+
+    </div>
+
+    <footer>
+        Consulta Local Protegida • Los datos no salen de tu dispositivo
+    </footer>
+
+    <script>
+        let padronData = [];
+        const PADRON_FILE = 'padron_SJN.xlsx';
+
+        function activarBuscador() {
+            document.getElementById('input-cedula').disabled = false;
+            document.getElementById('btn-buscar').disabled = false;
+            document.getElementById('input-cedula').focus();
+        }
+
+        function mostrarFlyer(mostrar) {
+            const flyerBox = document.getElementById('flyer-box');
+            flyerBox.style.display = mostrar ? 'block' : 'none';
+        }
+
+        function actualizarUIExitoCarga(cantidad, origen) {
+            const statusMessage = document.getElementById('status-message');
+
+            statusMessage.style.display = 'block';
+            statusMessage.style.color = '';
+            statusMessage.innerHTML = `Ingresa un número de cédula para consultar. <br><small>Fuente: ${origen}</small>`;
+
+            activarBuscador();
+        }
+
+        function actualizarUIErrorCarga(mensaje) {
+            const statusMessage = document.getElementById('status-message');
+
+            statusMessage.style.display = 'block';
+            statusMessage.innerHTML = mensaje;
+        }
+
+        function procesarArrayBufferExcel(arrayBuffer, origen) {
+            const data = new Uint8Array(arrayBuffer);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+            padronData = XLSX.utils.sheet_to_json(worksheet);
+
+            if (!padronData.length) {
+                throw new Error('El archivo no contiene filas válidas.');
+            }
+
+            actualizarUIExitoCarga(padronData.length, origen);
+        }
+
+        async function cargarPadronAutomatico() {
+            try {
+                const response = await fetch(PADRON_FILE, { cache: 'no-store' });
+                if (!response.ok) {
+                    throw new Error(`No se pudo abrir ${PADRON_FILE} (HTTP ${response.status}).`);
+                }
+
+                const arrayBuffer = await response.arrayBuffer();
+                procesarArrayBufferExcel(arrayBuffer, `archivo raíz (${PADRON_FILE})`);
+            } catch (error) {
+                actualizarUIErrorCarga(
+                    `<span style="color: #ef4444;"><i class="fa-solid fa-circle-xmark"></i> No se pudo precargar ${PADRON_FILE}.` +
+                    `</span><br><small>Si abriste el HTML con <strong>file://</strong>, usa un servidor local. En GitHub Pages se cargará automáticamente.</small>`
+                );
+            }
+        }
+
+        // Precarga automática al abrir la página
+        cargarPadronAutomatico();
+
+        // Evento de clic en Buscar
+        document.getElementById('btn-buscar').addEventListener('click', ejecutarBusqueda);
+        document.getElementById('btn-recargar').addEventListener('click', function() {
+            location.reload();
+        });
+
+        // Permitir buscar presionando 'Enter' en el teclado del celular
+        document.getElementById('input-cedula').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                ejecutarBusqueda();
+                // Oculta el teclado en celulares al buscar
+                document.getElementById('input-cedula').blur(); 
+            }
+        });
+
+        // Lógica de búsqueda
+        function ejecutarBusqueda() {
+            const cedulaBuscar = document.getElementById('input-cedula').value.trim();
+            const resultCard = document.getElementById('result-card');
+            const statusMessage = document.getElementById('status-message');
+            const reloadWrap = document.getElementById('reload-wrap');
+
+            if (!cedulaBuscar) {
+                alert("Por favor ingresa un número de cédula.");
+                return;
+            }
+
+            const normalizarTexto = (valor) => String(valor || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+
+            const normalizarCedula = (valor) => String(valor || '')
+                .replace(/\D/g, '')
+                .trim();
+
+            const consultaTexto = normalizarTexto(cedulaBuscar);
+            const consultaCedula = normalizarCedula(cedulaBuscar);
+
+            // Priorizar coincidencia exacta por cédula cuando la consulta contiene dígitos.
+            const coincidenciaExactaCedula = consultaCedula
+                ? padronData.find((fila) => normalizarCedula(fila.numero_ced) === consultaCedula)
+                : null;
+
+            const coincidencias = coincidenciaExactaCedula
+                ? [coincidenciaExactaCedula]
+                : padronData.filter((fila) => {
+                    const cedulaFila = normalizarCedula(fila.numero_ced);
+                    const nombreFila = normalizarTexto(fila.nombre);
+                    const apellidoFila = normalizarTexto(fila.apellido);
+                    const nombreCompleto = `${nombreFila} ${apellidoFila}`.trim();
+
+                    const coincideCedula = consultaCedula && cedulaFila.includes(consultaCedula);
+                    const coincideNombre = nombreFila.includes(consultaTexto);
+                    const coincideApellido = apellidoFila.includes(consultaTexto);
+                    const coincideNombreCompleto = nombreCompleto.includes(consultaTexto);
+
+                    return coincideCedula || coincideNombre || coincideApellido || coincideNombreCompleto;
+                });
+
+            const ciudadano = coincidencias[0];
+
+            if (ciudadano) {
+                mostrarFlyer(false);
+                reloadWrap.style.display = 'block';
+
+                if (coincidencias.length > 1) {
+                    statusMessage.style.display = 'block';
+                    statusMessage.style.color = '';
+                    statusMessage.innerHTML = `<i class="fa-solid fa-circle-info"></i> Se encontraron <strong>${coincidencias.length}</strong> coincidencias. Se muestra la primera.`;
+                } else {
+                    statusMessage.style.display = 'none';
+                }
+                
+                const nombres = ciudadano.nombre || '';
+                const apellidos = ciudadano.apellido || '';
+                document.getElementById('res-nombre-completo').innerText = `${nombres} ${apellidos}`.trim() || 'SIN NOMBRE';
+                document.getElementById('res-cedula').innerText = ciudadano.numero_ced || '-';
+                document.getElementById('res-lugar').innerText = ciudadano.desc_locanr || 'No especificado';
+                document.getElementById('res-mesa').innerText = ciudadano.mesa || '-';
+                document.getElementById('res-orden').innerText = ciudadano.orden || '-';
+                document.getElementById('res-direccion').innerText = ciudadano.direccion || 'No especificada';
+                
+                // Mostrar la tarjeta animada o directamente
+                resultCard.style.display = 'block';
+            } else {
+                mostrarFlyer(true);
+                reloadWrap.style.display = 'none';
+
+                // Ocultar tarjeta y mostrar error
+                resultCard.style.display = 'none';
+                statusMessage.style.display = 'block';
+                statusMessage.innerHTML = `<span style="color: #ef4444;"><i class="fa-solid fa-circle-xmark"></i> No se encontraron resultados para <strong>${cedulaBuscar}</strong>.</span>`;
+            }
+        }
+    </script>
+</body>
+</html>
